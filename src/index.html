@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" data-bs-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -137,6 +137,14 @@
               <button class="btn btn-sm btn-outline-success" id="chooseFolder" type="button">Đổi</button>
             </div>
           </div>
+          <div>
+            <label class="form-label fw-semibold" for="theme">Giao diện</label>
+            <select class="form-select form-select-sm" id="theme" data-setting="theme">
+              <option value="dark">Tối</option>
+              <option value="light">Sáng</option>
+              <option value="system">Theo Windows</option>
+            </select>
+          </div>
           <div class="form-check form-switch">
             <input class="form-check-input" id="mp3" type="checkbox" role="switch" data-setting="mp3">
             <label class="form-check-label" for="mp3">Xuất thêm file MP3 (chỉ âm thanh)</label>
@@ -147,7 +155,7 @@
           </div>
           <div>
             <label class="form-label fw-semibold" for="fps">Số khung hình / giây</label>
-            <select class="form-select form-select-sm" id="fps" data-setting="fps">
+            <select class="form-select form-select-sm" id="fps" data-setting="fps" data-number>
               <option value="30">30 fps – nhẹ, đủ cho quay bug</option>
               <option value="60">60 fps – mượt hơn, file nặng hơn</option>
             </select>

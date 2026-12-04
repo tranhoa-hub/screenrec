@@ -213,7 +213,15 @@ const COMMANDS = {
 };
 
 /* ------------------------------ settings ------------------------------ */
+const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+
+const applyTheme = () => {
+  const dark = settings.theme === 'dark' || (settings.theme === 'system' && darkQuery.matches);
+  document.documentElement.dataset.bsTheme = dark ? 'dark' : 'light';
+};
+
 const applySettings = () => {
+  applyTheme();
   $('#systemAudio').prop('checked', settings.systemAudio);
   $('#mic').prop('checked', settings.mic);
   $('#outputDir').val(settings.outputDir);
@@ -268,8 +276,11 @@ $('#chooseFolder').on('click', async () => {
 
 $('[data-setting]').on('change', (e) => {
   const el = e.currentTarget;
-  updateSettings({ [el.dataset.setting]: el.type === 'checkbox' ? el.checked : Number(el.value) });
+  const value = el.type === 'checkbox' ? el.checked : el.dataset.number !== undefined ? Number(el.value) : el.value;
+  updateSettings({ [el.dataset.setting]: value }).then(applyTheme);
 });
+
+darkQuery.addEventListener('change', applyTheme);
 
 api.onCommand((command) => COMMANDS[command]?.());
 api.onHistoryChanged(renderHistory);

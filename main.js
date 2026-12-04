@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, desktopCapturer, screen, shell, clipboard, ClipboardItem, dialog, Notification, nativeImage } = require('electron');
+const { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, desktopCapturer, screen, shell, clipboard, ClipboardItem, dialog, Notification, nativeImage, nativeTheme } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { execFile } = require('node:child_process');
@@ -16,6 +16,7 @@ const DEFAULTS = {
   micId: 'default',
   mp3: false,
   countdown: true,
+  theme: 'dark',
   fps: 30,
 };
 
@@ -282,7 +283,10 @@ ipcMain.handle('folder:choose', async () => {
 });
 
 ipcMain.handle('settings:get', () => settings);
-ipcMain.handle('settings:set', (_e, patch) => saveSettings(patch));
+ipcMain.handle('settings:set', (_e, patch) => {
+  if (patch.theme) nativeTheme.themeSource = patch.theme;
+  return saveSettings(patch);
+});
 
 /* ------------------------------ tray & shortcuts ------------------------------ */
 const createTray = () => {
@@ -339,6 +343,7 @@ app.on('window-all-closed', (e) => e.preventDefault());
 app.whenReady().then(() => {
   app.setAppUserModelId('com.hoatran.screenrec');
   loadSettings();
+  nativeTheme.themeSource = settings.theme;
 
   createMainWindow();
   createTray();
