@@ -125,8 +125,8 @@ const selectRegion = (background) =>
     win.webContents.once('did-finish-load', () => win.webContents.send('region:init', { background }));
 
     let result = null;
-    ipcMain.once('region:done', (_e, rect) => {
-      result = rect && { display, rect };
+    ipcMain.once('region:done', (_e, data) => {
+      result = data && { display, ...data };
       win.close();
     });
     win.on('closed', () => resolve(result));
@@ -205,7 +205,7 @@ ipcMain.handle('record:save', async (_e, { buffer, crop, hasAudio }) => {
   const files = [mp4];
 
   try {
-    await ffmpeg(['-i', temp, '-vf', filters, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', mp4]);
+    await ffmpeg(['-i', temp, '-vf', filters, '-r', String(settings.fps), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', mp4]);
     if (settings.mp3 && hasAudio) {
       const mp3 = mp4.replace(/\.mp4$/, '.mp3');
       await ffmpeg(['-i', temp, '-vn', '-c:a', 'libmp3lame', '-q:a', '2', mp3]);
@@ -236,9 +236,7 @@ const screenshot = async (mode) => {
       if (wasVisible) showMain();
       return null;
     }
-    const scale = image.getSize().width / display.size.width;
-    const { x, y, width, height } = picked.rect;
-    image = image.crop({ x: Math.round(x * scale), y: Math.round(y * scale), width: Math.round(width * scale), height: Math.round(height * scale) });
+    image = nativeImage.createFromDataURL(picked.image);
   }
 
   const file = outputPath('anh', 'png');

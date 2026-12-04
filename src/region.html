@@ -5,6 +5,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:">
   <title>ScreenRec – Chọn vùng</title>
   <link rel="stylesheet" href="vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="vendor/bootstrap-icons.min.css">
   <link rel="stylesheet" href="css/app.css">
   <script src="js/region.js" defer></script>
 </head>
@@ -16,6 +17,36 @@
     <span class="region__size badge text-bg-dark" id="size"></span>
   </div>
   <div class="region__hint badge text-bg-dark fs-6 fw-normal px-3 py-2" id="hint">Kéo chuột để chọn vùng · <kbd>Esc</kbd> để huỷ</div>
+
+  <!-- ------------------------------ editor ------------------------------ -->
+  <canvas class="region__canvas d-none" id="canvas"></canvas>
+  <input class="region__text d-none" id="textInput" type="text" aria-label="Nhập chữ" autocomplete="off">
+
+  <div class="region__toolbar d-none align-items-center gap-1 p-1" id="toolbar" role="toolbar" aria-label="Công cụ chú thích">
+    <button class="btn btn-sm region__btn region__btn--active" type="button" data-tool="rect" title="Khung vuông (R)" aria-label="Khung vuông"><i class="bi bi-square" aria-hidden="true"></i></button>
+    <button class="btn btn-sm region__btn" type="button" data-tool="ellipse" title="Khoanh tròn (E)" aria-label="Khoanh tròn"><i class="bi bi-circle" aria-hidden="true"></i></button>
+    <button class="btn btn-sm region__btn" type="button" data-tool="arrow" title="Mũi tên (A)" aria-label="Mũi tên"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></button>
+    <button class="btn btn-sm region__btn" type="button" data-tool="pen" title="Bút vẽ (P)" aria-label="Bút vẽ"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+    <button class="btn btn-sm region__btn" type="button" data-tool="text" title="Viết chữ (T)" aria-label="Viết chữ"><i class="bi bi-fonts" aria-hidden="true"></i></button>
+    <button class="btn btn-sm region__btn" type="button" data-tool="mosaic" title="Làm mờ (M)" aria-label="Làm mờ"><i class="bi bi-grid-3x3" aria-hidden="true"></i></button>
+    <span class="region__sep" aria-hidden="true"></span>
+    <button class="btn btn-sm region__btn region__btn--active" type="button" data-color="#ef4444" title="Đỏ" aria-label="Màu đỏ"><span class="region__swatch region__swatch--red"></span></button>
+    <button class="btn btn-sm region__btn" type="button" data-color="#facc15" title="Vàng" aria-label="Màu vàng"><span class="region__swatch region__swatch--yellow"></span></button>
+    <button class="btn btn-sm region__btn" type="button" data-color="#22c55e" title="Xanh lá" aria-label="Màu xanh lá"><span class="region__swatch region__swatch--green"></span></button>
+    <button class="btn btn-sm region__btn" type="button" data-color="#3b82f6" title="Xanh dương" aria-label="Màu xanh dương"><span class="region__swatch region__swatch--blue"></span></button>
+    <button class="btn btn-sm region__btn" type="button" data-color="#ffffff" title="Trắng" aria-label="Màu trắng"><span class="region__swatch region__swatch--white"></span></button>
+    <button class="btn btn-sm region__btn" type="button" data-color="#111827" title="Đen" aria-label="Màu đen"><span class="region__swatch region__swatch--black"></span></button>
+    <span class="region__sep" aria-hidden="true"></span>
+    <button class="btn btn-sm region__btn" type="button" data-size="1" title="Nét mảnh" aria-label="Nét mảnh"><span class="region__dot region__dot--1"></span></button>
+    <button class="btn btn-sm region__btn region__btn--active" type="button" data-size="2" title="Nét vừa" aria-label="Nét vừa"><span class="region__dot region__dot--2"></span></button>
+    <button class="btn btn-sm region__btn" type="button" data-size="3" title="Nét đậm" aria-label="Nét đậm"><span class="region__dot region__dot--3"></span></button>
+    <span class="region__sep" aria-hidden="true"></span>
+    <button class="btn btn-sm region__btn" type="button" id="undo" title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>
+    <button class="btn btn-sm region__btn" type="button" id="cancel" title="Huỷ (Esc)" aria-label="Huỷ"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+    <button class="btn btn-sm btn-success region__done" type="button" id="done" title="Xong: lưu và copy ảnh (Enter)">
+      <i class="bi bi-check-lg me-1" aria-hidden="true"></i>Xong
+    </button>
+  </div>
 
 </body>
 </html>
