@@ -42,6 +42,7 @@ const schedule = (fn) => {
 const drawShade = () => {
   shadeCtx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
   shadeCtx.clearRect(0, 0, innerWidth, innerHeight);
+  if (editing) return;
   shadeCtx.fillStyle = SHADE;
   shadeCtx.fillRect(0, 0, innerWidth, innerHeight);
   if (rect) shadeCtx.clearRect(rect.x, rect.y, rect.width, rect.height);
@@ -288,6 +289,7 @@ canvas.addEventListener('pointerdown', (e) => {
 
   if (tool === 'move') {
     moving = { x: e.clientX - rect.x, y: e.clientY - rect.y };
+    toolbar.classList.add('invisible');
     canvas.setPointerCapture(e.pointerId);
     return;
   }
@@ -325,7 +327,11 @@ canvas.addEventListener('pointermove', (e) => {
 });
 
 canvas.addEventListener('pointerup', () => {
-  moving = null;
+  if (moving) {
+    moving = null;
+    placeToolbar();
+    toolbar.classList.remove('invisible');
+  }
   if (!current) return;
   const moved = Math.abs(current.x2 - current.x1) + Math.abs(current.y2 - current.y1) > 3;
   if (moved) shapes.push(current);
@@ -385,7 +391,8 @@ document.addEventListener('keydown', (e) => {
   if (!e.ctrlKey && TOOL_KEYS[e.key.toLowerCase()]) setTool(TOOL_KEYS[e.key.toLowerCase()]);
 });
 
-api.onRegionInit(({ background }) => {
+api.onRegionInit(({ background, border }) => {
+  document.body.classList.toggle('region--no-border', border === false);
   shade.width = Math.round(innerWidth * devicePixelRatio);
   shade.height = Math.round(innerHeight * devicePixelRatio);
   drawShade();

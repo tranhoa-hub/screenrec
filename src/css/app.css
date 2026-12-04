@@ -159,6 +159,10 @@
   border: 2px solid #22c55e;
 }
 
+.region--no-border .region__box {
+  border-color: transparent;
+}
+
 .region__size {
   position: absolute;
   top: -1.75rem;
@@ -183,7 +187,11 @@
   cursor: default;
 }
 
-.region--editing .region__size {
+.region--editing .region--no-border .region__box {
+  border-color: transparent;
+}
+
+.region__size {
   display: none;
 }
 

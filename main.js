@@ -24,6 +24,7 @@ const DEFAULTS = {
   micId: 'default',
   mp3: false,
   countdown: true,
+  shotBorder: true,
   theme: 'dark',
   shortcuts: DEFAULT_SHORTCUTS,
   fps: 30,
@@ -136,7 +137,7 @@ const selectRegion = (background) =>
     win.setAlwaysOnTop(true, 'screen-saver');
     win.setContentProtection(true);
     win.loadFile(page('region.html'));
-    win.webContents.once('did-finish-load', () => win.webContents.send('region:init', { background }));
+    win.webContents.once('did-finish-load', () => win.webContents.send('region:init', { background, border: settings.shotBorder }));
 
     ipcMain.once('region:ready', () => {
       if (win.isDestroyed()) return;
