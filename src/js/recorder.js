@@ -1,5 +1,11 @@
 /* ------------------------------ recorder ------------------------------ */
-const MIME_TYPES = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+const MIME_TYPES = [
+  'video/mp4;codecs=avc1,mp4a.40.2',
+  'video/mp4;codecs=avc1,opus',
+  'video/webm;codecs=h264,opus',
+  'video/webm;codecs=vp9,opus',
+  'video/webm',
+];
 
 export const createRecorder = async ({ sourceId, maxSize, fps, systemAudio, mic, micId }) => {
   const desktop = { chromeMediaSource: 'desktop' };
@@ -25,7 +31,9 @@ export const createRecorder = async ({ sourceId, maxSize, fps, systemAudio, mic,
   }
 
   const mimeType = MIME_TYPES.find((type) => MediaRecorder.isTypeSupported(type));
-  const recorder = new MediaRecorder(new MediaStream(tracks), { mimeType, videoBitsPerSecond: 8_000_000 });
+  const { width = 1920, height = 1080 } = screenStream.getVideoTracks()[0].getSettings();
+  const videoBitsPerSecond = Math.round(Math.min(Math.max(width * height * fps * 0.08, 2_000_000), 16_000_000));
+  const recorder = new MediaRecorder(new MediaStream(tracks), { mimeType, videoBitsPerSecond });
   const chunks = [];
   const stopped = new Promise((resolve) => {
     recorder.onstop = resolve;
@@ -40,6 +48,7 @@ export const createRecorder = async ({ sourceId, maxSize, fps, systemAudio, mic,
   return {
     videoSize: screenStream.getVideoTracks()[0].getSettings(),
     hasAudio: audioTracks.length > 0,
+    mimeType,
     start: () => recorder.start(1000),
     pause: () => recorder.pause(),
     resume: () => recorder.resume(),

@@ -7,6 +7,8 @@ const canvas = $('canvas');
 const ctx = canvas.getContext('2d');
 const toolbar = $('toolbar');
 const textInput = $('textInput');
+const shade = $('shade');
+const shadeCtx = shade.getContext('2d');
 
 const MIN_SIZE = 10;
 const STROKES = { 1: 2, 2: 4, 3: 7 };
@@ -25,6 +27,23 @@ let shapes = [];
 let current = null;
 let textAt = null;
 let resizing = null;
+let hasBackground = false;
+let frame = 0;
+
+const SHADE = 'rgba(0, 0, 0, .35)';
+
+const schedule = (fn) => {
+  cancelAnimationFrame(frame);
+  frame = requestAnimationFrame(fn);
+};
+
+const drawShade = () => {
+  shadeCtx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  shadeCtx.clearRect(0, 0, innerWidth, innerHeight);
+  shadeCtx.fillStyle = SHADE;
+  shadeCtx.fillRect(0, 0, innerWidth, innerHeight);
+  if (rect) shadeCtx.clearRect(rect.x, rect.y, rect.width, rect.height);
+};
 
 const layer = (width, height) => Object.assign(document.createElement('canvas'), { width, height });
 
@@ -43,8 +62,11 @@ const drawSelection = (e) => {
     width: Math.abs(e.clientX - start.x),
     height: Math.abs(e.clientY - start.y),
   };
-  place(box, rect);
-  showSize();
+  schedule(() => {
+    place(box, rect);
+    showSize();
+    drawShade();
+  });
 };
 
 document.addEventListener('mousedown', (e) => {
@@ -62,12 +84,14 @@ document.addEventListener('mouseup', () => {
   start = null;
 
   if (rect.width < MIN_SIZE || rect.height < MIN_SIZE) {
+    rect = null;
     box.classList.add('d-none');
     document.body.classList.remove('region--selecting');
+    schedule(drawShade);
     return;
   }
 
-  if (bg.getAttribute('src')) startEditing();
+  if (hasBackground) startEditing();
   else api.regionDone({ rect });
 });
 
@@ -75,12 +99,12 @@ document.addEventListener('mouseup', () => {
 const startEditing = () => {
   editing = true;
   document.body.classList.add('region--editing');
-  scale = bg.naturalWidth / innerWidth;
+  scale = bg.width / innerWidth;
 
   const block = Math.max(6, Math.round(10 * scale));
-  const small = layer(Math.ceil(bg.naturalWidth / block), Math.ceil(bg.naturalHeight / block));
+  const small = layer(Math.ceil(bg.width / block), Math.ceil(bg.height / block));
   small.getContext('2d').drawImage(bg, 0, 0, small.width, small.height);
-  mosaic = layer(bg.naturalWidth, bg.naturalHeight);
+  mosaic = layer(bg.width, bg.height);
   const mctx = mosaic.getContext('2d');
   mctx.imageSmoothingEnabled = false;
   mctx.drawImage(small, 0, 0, mosaic.width, mosaic.height);
@@ -92,6 +116,7 @@ const startEditing = () => {
 };
 
 const layout = () => {
+  drawShade();
   place(box, rect);
   place(canvas, rect);
   canvas.width = Math.round(rect.width * scale);
@@ -214,7 +239,7 @@ box.addEventListener('pointermove', (e) => {
   if (dir.includes('s')) bottom = Math.max(Math.min(innerHeight, bottom + dy), top + MIN_SIZE);
 
   rect = { x: left, y: top, width: right - left, height: bottom - top };
-  layout();
+  schedule(layout);
 });
 
 box.addEventListener('pointerup', () => {
@@ -271,7 +296,7 @@ canvas.addEventListener('pointermove', (e) => {
   current.x2 = e.clientX;
   current.y2 = e.clientY;
   if (current.type === 'pen') current.points.push([e.clientX, e.clientY]);
-  render();
+  schedule(render);
 });
 
 canvas.addEventListener('pointerup', () => {
@@ -335,10 +360,22 @@ document.addEventListener('keydown', (e) => {
 });
 
 api.onRegionInit(({ background }) => {
-  if (!background) return;
-  bg.src = background;
-  bg.classList.remove('d-none');
-  $('hint').textContent = 'Kéo chuột để chọn vùng chụp · Esc để huỷ';
+  shade.width = Math.round(innerWidth * devicePixelRatio);
+  shade.height = Math.round(innerHeight * devicePixelRatio);
+  drawShade();
+
+  if (background) {
+    const { width, height, bitmap } = background;
+    const pixels = new Uint8ClampedArray(bitmap.buffer, bitmap.byteOffset, bitmap.byteLength);
+    for (let i = 0; i < pixels.length; i += 4) [pixels[i], pixels[i + 2]] = [pixels[i + 2], pixels[i]];
+    Object.assign(bg, { width, height });
+    bg.getContext('2d').putImageData(new ImageData(pixels, width, height), 0, 0);
+    bg.classList.remove('d-none');
+    hasBackground = true;
+    $('hint').textContent = 'Kéo chuột để chọn vùng chụp · Esc để huỷ';
+  }
+
+  requestAnimationFrame(() => api.regionReady());
 });
 
 setTool('rect');

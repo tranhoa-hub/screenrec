@@ -32,4 +32,5 @@ contextBridge.exposeInMainWorld('api', {
 
   onRegionInit: (callback) => on('region:init', callback),
   regionDone: (rect) => ipcRenderer.send('region:done', rect),
+  regionReady: () => ipcRenderer.send('region:ready'),
 });

@@ -135,24 +135,21 @@
   user-select: none;
 }
 
-.region::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  background-color: rgba(0, 0, 0, .35);
-}
-
-.region--selecting::before {
-  display: none;
-}
-
-.region__bg {
+.region__bg,
+.region__shade {
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
-  z-index: -1;
   pointer-events: none;
+}
+
+.region__bg {
+  z-index: -1;
+}
+
+.region__shade {
+  z-index: 1;
 }
 
 .region__box {
@@ -160,7 +157,6 @@
   z-index: 2;
   pointer-events: none;
   border: 2px solid #22c55e;
-  box-shadow: 0 0 0 9999px rgba(0, 0, 0, .35);
 }
 
 .region__size {
@@ -171,6 +167,7 @@
 
 .region__hint {
   position: fixed;
+  z-index: 3;
   top: 1.5rem;
   left: 50%;
   transform: translateX(-50%);
@@ -192,6 +189,7 @@
 
 .region__canvas {
   position: fixed;
+  z-index: 1;
   cursor: crosshair;
   touch-action: none;
 }

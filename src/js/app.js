@@ -194,7 +194,7 @@ const stopRecording = async () => {
 
   try {
     const buffer = await rec.recorder.stop();
-    const files = await api.saveRecord({ buffer, crop: rec.crop, hasAudio: rec.recorder.hasAudio });
+    const files = await api.saveRecord({ buffer, crop: rec.crop, hasAudio: rec.recorder.hasAudio, mimeType: rec.recorder.mimeType });
     toast(`Đã lưu ${files.length > 1 ? 'MP4 + MP3' : 'video MP4'}.`);
   } catch (e) {
     toast(`Xuất video lỗi: ${e.message}`, 'danger');

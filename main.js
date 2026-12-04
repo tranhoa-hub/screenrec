@@ -122,8 +122,10 @@ const selectRegion = (background) =>
     const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     const win = new BrowserWindow({
       ...display.bounds,
+      show: false,
       frame: false,
-      transparent: true,
+      transparent: !background,
+      backgroundColor: background ? '#000000' : '#00000000',
       resizable: false,
       movable: false,
       skipTaskbar: true,
@@ -135,6 +137,12 @@ const selectRegion = (background) =>
     win.setContentProtection(true);
     win.loadFile(page('region.html'));
     win.webContents.once('did-finish-load', () => win.webContents.send('region:init', { background }));
+
+    ipcMain.once('region:ready', () => {
+      if (win.isDestroyed()) return;
+      win.show();
+      win.focus();
+    });
 
     let result = null;
     ipcMain.once('region:done', (_e, data) => {
@@ -207,9 +215,9 @@ const ffmpeg = (args) =>
     execFile(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', ...args], (err, _out, stderr) => (err ? reject(new Error(stderr || err.message)) : resolve()));
   });
 
-ipcMain.handle('record:save', async (_e, { buffer, crop, hasAudio }) => {
+ipcMain.handle('record:save', async (_e, { buffer, crop, hasAudio, mimeType }) => {
   showMain();
-  const temp = path.join(app.getPath('temp'), `screenrec_${Date.now()}.webm`);
+  const temp = path.join(app.getPath('temp'), `screenrec_${Date.now()}.rec`);
   fs.writeFileSync(temp, Buffer.from(buffer));
 
   const filters = [crop && `crop=${crop.width}:${crop.height}:${crop.x}:${crop.y}`, 'scale=trunc(iw/2)*2:trunc(ih/2)*2'].filter(Boolean).join(',');
@@ -217,7 +225,12 @@ ipcMain.handle('record:save', async (_e, { buffer, crop, hasAudio }) => {
   const files = [mp4];
 
   try {
-    await ffmpeg(['-i', temp, '-vf', filters, '-r', String(settings.fps), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', mp4]);
+    const copyVideo = !crop && /avc1|h264/.test(mimeType);
+    const video = copyVideo
+      ? ['-c:v', 'copy']
+      : ['-vf', filters, '-r', String(settings.fps), '-c:v', 'libx264', '-preset', 'superfast', '-crf', '23', '-pix_fmt', 'yuv420p'];
+    const audio = /mp4a/.test(mimeType) ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '160k'];
+    await ffmpeg(['-i', temp, ...video, ...audio, '-movflags', '+faststart', mp4]);
     if (settings.mp3 && hasAudio) {
       const mp3 = mp4.replace(/\.mp4$/, '.mp3');
       await ffmpeg(['-i', temp, '-vn', '-c:a', 'libmp3lame', '-q:a', '2', mp3]);
@@ -243,7 +256,8 @@ const screenshot = async (mode) => {
   let image = (await screenSource(display, true)).thumbnail;
 
   if (mode === 'region') {
-    const picked = await selectRegion(image.toDataURL());
+    const { width, height } = image.getSize();
+    const picked = await selectRegion({ bitmap: image.toBitmap(), width, height });
     if (!picked) {
       if (wasVisible) showMain();
       return null;
