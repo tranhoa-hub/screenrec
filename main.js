@@ -1,0 +1,347 @@
+const { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, desktopCapturer, screen, shell, clipboard, ClipboardItem, dialog, Notification, nativeImage } = require('electron');
+const path = require('node:path');
+const fs = require('node:fs');
+const { execFile } = require('node:child_process');
+const { autoUpdater } = require('electron-updater');
+
+/* ------------------------------ config ------------------------------ */
+const FFMPEG = require('ffmpeg-static').replace('app.asar', 'app.asar.unpacked');
+const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json');
+const MEDIA_EXT = ['.mp4', '.mp3', '.png'];
+const DEFAULTS = {
+  outputDir: path.join(app.getPath('videos'), 'ScreenRec'),
+  systemAudio: true,
+  mic: false,
+  micId: 'default',
+  mp3: false,
+  countdown: true,
+  fps: 30,
+};
+
+let settings = { ...DEFAULTS };
+let mainWin = null;
+let barWin = null;
+let tray = null;
+let recording = false;
+let quitting = false;
+
+const page = (name) => path.join(__dirname, 'src', name);
+const icon = (name) => nativeImage.createFromPath(page(name));
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const stamp = () => {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
+};
+
+/* ------------------------------ settings ------------------------------ */
+const loadSettings = () => {
+  try {
+    settings = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) };
+  } catch {
+    settings = { ...DEFAULTS };
+  }
+};
+
+const saveSettings = (patch) => {
+  settings = { ...settings, ...patch };
+  fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true });
+  fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2));
+  return settings;
+};
+
+const outputPath = (prefix, ext) => {
+  fs.mkdirSync(settings.outputDir, { recursive: true });
+  return path.join(settings.outputDir, `${prefix}_${stamp()}.${ext}`);
+};
+
+/* ------------------------------ windows ------------------------------ */
+const createMainWindow = () => {
+  mainWin = new BrowserWindow({
+    width: 460,
+    height: 720,
+    minWidth: 380,
+    minHeight: 560,
+    title: 'ScreenRec',
+    icon: icon('icon64.png'),
+    autoHideMenuBar: true,
+    show: false,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false },
+  });
+  mainWin.loadFile(page('index.html'));
+  mainWin.once('ready-to-show', () => mainWin.show());
+  mainWin.on('close', (e) => {
+    if (quitting) return;
+    e.preventDefault();
+    mainWin.hide();
+  });
+};
+
+const showMain = () => {
+  mainWin.show();
+  mainWin.focus();
+};
+
+const createBar = () => {
+  const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  barWin = new BrowserWindow({
+    width: 300,
+    height: 56,
+    x: Math.round(workArea.x + (workArea.width - 300) / 2),
+    y: workArea.y + 16,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    focusable: true,
+    webPreferences: { preload: path.join(__dirname, 'preload.js') },
+  });
+  barWin.setAlwaysOnTop(true, 'screen-saver');
+  barWin.setContentProtection(true);
+  barWin.loadFile(page('bar.html'));
+  barWin.on('closed', () => {
+    barWin = null;
+  });
+};
+
+const selectRegion = (background) =>
+  new Promise((resolve) => {
+    const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+    const win = new BrowserWindow({
+      ...display.bounds,
+      frame: false,
+      transparent: true,
+      resizable: false,
+      movable: false,
+      skipTaskbar: true,
+      alwaysOnTop: true,
+      enableLargerThanScreen: true,
+      webPreferences: { preload: path.join(__dirname, 'preload.js') },
+    });
+    win.setAlwaysOnTop(true, 'screen-saver');
+    win.setContentProtection(true);
+    win.loadFile(page('region.html'));
+    win.webContents.once('did-finish-load', () => win.webContents.send('region:init', { background }));
+
+    let result = null;
+    ipcMain.once('region:done', (_e, rect) => {
+      result = rect && { display, rect };
+      win.close();
+    });
+    win.on('closed', () => resolve(result));
+  });
+
+/* ------------------------------ capture sources ------------------------------ */
+const screenSource = async (display, fullSize = false) => {
+  const thumbnailSize = fullSize
+    ? { width: Math.round(display.size.width * display.scaleFactor), height: Math.round(display.size.height * display.scaleFactor) }
+    : { width: 0, height: 0 };
+  const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize });
+  return sources.find((s) => s.display_id === String(display.id)) || sources[0];
+};
+
+ipcMain.handle('sources:list', async () => {
+  const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 320, height: 180 }, fetchWindowIcons: true });
+  return sources
+    .filter((s) => s.name && !s.name.startsWith('ScreenRec'))
+    .map((s) => ({ id: s.id, name: s.name, thumbnail: s.thumbnail.toDataURL(), appIcon: s.appIcon?.toDataURL() || '' }));
+});
+
+ipcMain.handle('displays:list', () =>
+  screen.getAllDisplays().map((d, i) => ({ id: d.id, label: `Màn hình ${i + 1} (${d.size.width}×${d.size.height})`, primary: d.id === screen.getPrimaryDisplay().id })),
+);
+
+/* ------------------------------ recording ------------------------------ */
+const physicalSize = (display) => ({
+  width: Math.round(display.size.width * display.scaleFactor),
+  height: Math.round(display.size.height * display.scaleFactor),
+});
+
+ipcMain.handle('record:prepare', async (_e, { mode, sourceId, displayId }) => {
+  if (mainWin.isVisible()) {
+    mainWin.hide();
+    await wait(250);
+  }
+
+  if (mode === 'region') {
+    const picked = await selectRegion();
+    if (!picked) return null;
+    const source = await screenSource(picked.display);
+    return { sourceId: source.id, maxSize: physicalSize(picked.display), rect: picked.rect, size: picked.display.size };
+  }
+
+  if (mode === 'window' && sourceId) return { sourceId, maxSize: { width: 3840, height: 2160 } };
+
+  const display = screen.getAllDisplays().find((d) => d.id === displayId) || screen.getPrimaryDisplay();
+  const source = await screenSource(display);
+  return { sourceId: source.id, maxSize: physicalSize(display) };
+});
+
+ipcMain.on('record:state', (_e, state) => {
+  recording = state.status !== 'idle';
+  tray.setImage(icon(recording ? 'tray-rec.png' : 'tray.png'));
+  if (recording && !barWin) createBar();
+  if (!recording && barWin) barWin.close();
+  if (barWin) barWin.webContents.send('bar:state', state);
+});
+
+ipcMain.on('bar:ready', () => mainWin.webContents.send('command', 'sync'));
+ipcMain.on('bar:command', (_e, command) => mainWin.webContents.send('command', command));
+ipcMain.on('record:cancelled', () => showMain());
+
+const ffmpeg = (args) =>
+  new Promise((resolve, reject) => {
+    execFile(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', ...args], (err, _out, stderr) => (err ? reject(new Error(stderr || err.message)) : resolve()));
+  });
+
+ipcMain.handle('record:save', async (_e, { buffer, crop, hasAudio }) => {
+  showMain();
+  const temp = path.join(app.getPath('temp'), `screenrec_${Date.now()}.webm`);
+  fs.writeFileSync(temp, Buffer.from(buffer));
+
+  const filters = [crop && `crop=${crop.width}:${crop.height}:${crop.x}:${crop.y}`, 'scale=trunc(iw/2)*2:trunc(ih/2)*2'].filter(Boolean).join(',');
+  const mp4 = outputPath('video', 'mp4');
+  const files = [mp4];
+
+  try {
+    await ffmpeg(['-i', temp, '-vf', filters, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', mp4]);
+    if (settings.mp3 && hasAudio) {
+      const mp3 = mp4.replace(/\.mp4$/, '.mp3');
+      await ffmpeg(['-i', temp, '-vn', '-c:a', 'libmp3lame', '-q:a', '2', mp3]);
+      files.push(mp3);
+    }
+  } finally {
+    fs.rmSync(temp, { force: true });
+  }
+
+  new Notification({ title: 'Đã lưu video', body: path.basename(mp4), icon: icon('icon64.png') }).show();
+  return files;
+});
+
+/* ------------------------------ screenshot ------------------------------ */
+const screenshot = async (mode) => {
+  const wasVisible = mainWin.isVisible();
+  if (wasVisible) {
+    mainWin.hide();
+    await wait(250);
+  }
+
+  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  let image = (await screenSource(display, true)).thumbnail;
+
+  if (mode === 'region') {
+    const picked = await selectRegion(image.toDataURL());
+    if (!picked) {
+      if (wasVisible) showMain();
+      return null;
+    }
+    const scale = image.getSize().width / display.size.width;
+    const { x, y, width, height } = picked.rect;
+    image = image.crop({ x: Math.round(x * scale), y: Math.round(y * scale), width: Math.round(width * scale), height: Math.round(height * scale) });
+  }
+
+  const file = outputPath('anh', 'png');
+  const png = image.toPNG();
+  fs.writeFileSync(file, png);
+  await clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]);
+  new Notification({ title: 'Đã chụp ảnh', body: 'Ảnh đã được lưu và copy vào clipboard.', icon: icon('icon64.png') }).show();
+
+  if (wasVisible) showMain();
+  mainWin.webContents.send('history:changed');
+  return file;
+};
+
+ipcMain.handle('shot:take', (_e, mode) => screenshot(mode));
+
+/* ------------------------------ history & files ------------------------------ */
+ipcMain.handle('history:list', () => {
+  if (!fs.existsSync(settings.outputDir)) return [];
+  return fs
+    .readdirSync(settings.outputDir)
+    .filter((name) => MEDIA_EXT.includes(path.extname(name).toLowerCase()))
+    .map((name) => {
+      const file = path.join(settings.outputDir, name);
+      const { size, mtimeMs } = fs.statSync(file);
+      return { name, file, size, mtime: mtimeMs, type: path.extname(name).slice(1).toLowerCase() };
+    })
+    .sort((a, b) => b.mtime - a.mtime)
+    .slice(0, 50);
+});
+
+ipcMain.handle('file:open', (_e, file) => shell.openPath(file));
+ipcMain.handle('file:reveal', (_e, file) => shell.showItemInFolder(file));
+ipcMain.handle('file:trash', (_e, file) => shell.trashItem(file));
+ipcMain.handle('folder:open', () => {
+  fs.mkdirSync(settings.outputDir, { recursive: true });
+  return shell.openPath(settings.outputDir);
+});
+
+ipcMain.handle('folder:choose', async () => {
+  const { canceled, filePaths } = await dialog.showOpenDialog(mainWin, { defaultPath: settings.outputDir, properties: ['openDirectory', 'createDirectory'] });
+  return canceled ? settings : saveSettings({ outputDir: filePaths[0] });
+});
+
+ipcMain.handle('settings:get', () => settings);
+ipcMain.handle('settings:set', (_e, patch) => saveSettings(patch));
+
+/* ------------------------------ tray & shortcuts ------------------------------ */
+const createTray = () => {
+  tray = new Tray(icon('tray.png'));
+  tray.setToolTip('ScreenRec');
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: 'Mở ScreenRec', click: showMain },
+      { label: 'Quay / Dừng quay   Ctrl+Shift+R', click: () => mainWin.webContents.send('command', 'toggle') },
+      { label: 'Chụp vùng   Ctrl+Shift+S', click: () => screenshot('region') },
+      { label: 'Chụp toàn màn hình', click: () => screenshot('full') },
+      { type: 'separator' },
+      { label: 'Mở thư mục lưu', click: () => shell.openPath(settings.outputDir) },
+      { label: 'Thoát', click: () => app.quit() },
+    ]),
+  );
+  tray.on('click', showMain);
+};
+
+const registerShortcuts = () => {
+  globalShortcut.register('CommandOrControl+Shift+R', () => mainWin.webContents.send('command', 'toggle'));
+  globalShortcut.register('CommandOrControl+Shift+S', () => screenshot('region'));
+};
+
+/* ------------------------------ auto update ------------------------------ */
+const checkUpdates = () => {
+  if (!app.isPackaged) return;
+  autoUpdater.on('update-downloaded', async ({ version }) => {
+    const { response } = await dialog.showMessageBox({
+      type: 'info',
+      title: 'ScreenRec',
+      message: `Đã có phiên bản mới ${version}`,
+      detail: 'Khởi động lại ScreenRec để cập nhật ngay? Nếu chọn "Để sau", bản mới sẽ được cài khi chị thoát app.',
+      buttons: ['Cập nhật ngay', 'Để sau'],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (response === 0) autoUpdater.quitAndInstall();
+  });
+  autoUpdater.checkForUpdates().catch(() => {});
+};
+
+/* ------------------------------ app ------------------------------ */
+if (!app.requestSingleInstanceLock()) app.quit();
+
+app.on('second-instance', () => mainWin && showMain());
+app.on('before-quit', () => {
+  quitting = true;
+});
+app.on('will-quit', () => globalShortcut.unregisterAll());
+app.on('window-all-closed', (e) => e.preventDefault());
+
+app.whenReady().then(() => {
+  app.setAppUserModelId('com.hoatran.screenrec');
+  loadSettings();
+
+  createMainWindow();
+  createTray();
+  registerShortcuts();
+  checkUpdates();
+});

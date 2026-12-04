@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+  <title>ScreenRec – Đang quay</title>
+  <link rel="stylesheet" href="vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="vendor/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="css/app.css">
+  <script src="js/bar.js" defer></script>
+</head>
+<body class="bar">
+
+  <!-- ------------------------------ control bar ------------------------------ -->
+  <div class="bar__panel d-flex align-items-center gap-2 px-2">
+    <span class="bar__handle text-white-50 px-1" aria-hidden="true"><i class="bi bi-grip-vertical"></i></span>
+    <span class="bar__dot" id="dot" aria-hidden="true"></span>
+    <span class="bar__time text-white fw-semibold flex-grow-1" id="time" role="timer" aria-live="off">00:00</span>
+    <button class="btn btn-sm bar__btn" id="pause" type="button" aria-label="Tạm dừng" title="Tạm dừng">
+      <i class="bi bi-pause-fill" aria-hidden="true"></i>
+    </button>
+    <button class="btn btn-sm bar__btn bar__btn--stop" id="stop" type="button" aria-label="Dừng và lưu" title="Dừng và lưu (Ctrl+Shift+R)">
+      <i class="bi bi-stop-fill" aria-hidden="true"></i>
+    </button>
+    <button class="btn btn-sm bar__btn" id="cancel" type="button" aria-label="Huỷ bản quay" title="Huỷ bản quay">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  </div>
+
+</body>
+</html>

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: file:; media-src 'self' blob: mediastream:">
+  <title>ScreenRec</title>
+  <link rel="stylesheet" href="vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="vendor/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="css/app.css">
+  <script src="vendor/jquery.min.js" defer></script>
+  <script src="vendor/bootstrap.bundle.min.js" defer></script>
+  <script src="js/app.js" type="module"></script>
+</head>
+<body class="app bg-body-tertiary">
+
+  <!-- ------------------------------ header ------------------------------ -->
+  <header class="app__header bg-body border-bottom px-3 py-2 d-flex align-items-center gap-2">
+    <img src="icon64.png" width="28" height="28" alt="">
+    <h1 class="h6 mb-0 fw-semibold flex-grow-1">ScreenRec</h1>
+    <button class="btn btn-sm btn-outline-secondary" id="openFolder" type="button" aria-label="Mở thư mục lưu" title="Mở thư mục lưu">
+      <i class="bi bi-folder2-open" aria-hidden="true"></i>
+    </button>
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#settings" aria-label="Cài đặt" title="Cài đặt">
+      <i class="bi bi-gear" aria-hidden="true"></i>
+    </button>
+  </header>
+
+  <main class="p-3 d-grid gap-3">
+
+    <!-- ------------------------------ record ------------------------------ -->
+    <section class="card border-0 shadow-sm">
+      <div class="card-body d-grid gap-3">
+        <div class="btn-group w-100" role="group" aria-label="Chế độ quay">
+          <input class="btn-check" id="modeScreen" type="radio" name="mode" value="screen" checked>
+          <label class="btn btn-outline-success" for="modeScreen"><i class="bi bi-display d-block fs-5" aria-hidden="true"></i><small>Toàn màn hình</small></label>
+          <input class="btn-check" id="modeWindow" type="radio" name="mode" value="window">
+          <label class="btn btn-outline-success" for="modeWindow"><i class="bi bi-window d-block fs-5" aria-hidden="true"></i><small>Cửa sổ</small></label>
+          <input class="btn-check" id="modeRegion" type="radio" name="mode" value="region">
+          <label class="btn btn-outline-success" for="modeRegion"><i class="bi bi-bounding-box d-block fs-5" aria-hidden="true"></i><small>Vùng chọn</small></label>
+        </div>
+
+        <select class="form-select form-select-sm d-none" id="displaySelect" aria-label="Chọn màn hình"></select>
+
+        <div class="d-none" id="windowPicker">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small text-body-secondary">Chọn cửa sổ cần quay</span>
+            <button class="btn btn-sm btn-link text-decoration-none p-0" id="refreshSources" type="button">
+              <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Làm mới
+            </button>
+          </div>
+          <div class="row row-cols-2 g-2 app__sources" id="sources"></div>
+        </div>
+
+        <div class="d-grid gap-2">
+          <div class="form-check form-switch">
+            <input class="form-check-input" id="systemAudio" type="checkbox" role="switch">
+            <label class="form-check-label" for="systemAudio"><i class="bi bi-volume-up me-1" aria-hidden="true"></i>Âm thanh máy tính</label>
+          </div>
+          <div class="form-check form-switch">
+            <input class="form-check-input" id="mic" type="checkbox" role="switch">
+            <label class="form-check-label" for="mic"><i class="bi bi-mic me-1" aria-hidden="true"></i>Micro</label>
+          </div>
+          <select class="form-select form-select-sm d-none" id="micSelect" aria-label="Chọn micro"></select>
+        </div>
+
+        <button class="btn btn-danger btn-lg d-flex align-items-center justify-content-center gap-2" id="recordBtn" type="button">
+          <span class="app__rec-dot" aria-hidden="true"></span>Bắt đầu quay
+        </button>
+        <p class="small text-body-secondary text-center mb-0">Phím tắt: <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> để quay / dừng</p>
+      </div>
+    </section>
+
+    <!-- ------------------------------ screenshot ------------------------------ -->
+    <section class="card border-0 shadow-sm">
+      <div class="card-body">
+        <div class="row g-2">
+          <div class="col-6">
+            <button class="btn btn-outline-success w-100" type="button" data-shot="region">
+              <i class="bi bi-crop me-1" aria-hidden="true"></i>Chụp vùng
+            </button>
+          </div>
+          <div class="col-6">
+            <button class="btn btn-outline-success w-100" type="button" data-shot="full">
+              <i class="bi bi-camera me-1" aria-hidden="true"></i>Toàn màn hình
+            </button>
+          </div>
+        </div>
+        <p class="small text-body-secondary text-center mb-0 mt-2">Ảnh tự copy vào clipboard · <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd></p>
+      </div>
+    </section>
+
+    <!-- ------------------------------ history ------------------------------ -->
+    <section class="card border-0 shadow-sm">
+      <div class="card-header bg-body d-flex justify-content-between align-items-center">
+        <h2 class="h6 mb-0">Gần đây</h2>
+        <button class="btn btn-sm btn-link text-decoration-none p-0" id="refreshHistory" type="button" aria-label="Làm mới danh sách">
+          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="list-group list-group-flush" id="history"></div>
+      <p class="text-body-secondary text-center small py-4 mb-0 d-none" id="historyEmpty">Chưa có video hay ảnh nào.</p>
+    </section>
+  </main>
+
+  <!-- ------------------------------ processing ------------------------------ -->
+  <div class="app__overlay d-none" id="processing" role="status">
+    <div class="bg-body rounded-3 shadow p-4 text-center">
+      <div class="spinner-border text-success mb-3" aria-hidden="true"></div>
+      <p class="mb-0">Đang xuất video...</p>
+    </div>
+  </div>
+
+  <!-- ------------------------------ toast ------------------------------ -->
+  <div class="toast-container position-fixed bottom-0 start-50 translate-middle-x p-3">
+    <div class="toast align-items-center border-0" id="toast" role="status" aria-live="polite" aria-atomic="true">
+      <div class="d-flex">
+        <div class="toast-body" id="toastText"></div>
+        <button class="btn-close btn-close-white me-2 m-auto" type="button" data-bs-dismiss="toast" aria-label="Đóng"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ------------------------------ settings ------------------------------ -->
+  <div class="modal fade" id="settings" tabindex="-1" aria-labelledby="settingsTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h5" id="settingsTitle"><i class="bi bi-gear text-success me-2" aria-hidden="true"></i>Cài đặt</h2>
+          <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Đóng"></button>
+        </div>
+        <div class="modal-body d-grid gap-3">
+          <div>
+            <label class="form-label fw-semibold" for="outputDir">Thư mục lưu</label>
+            <div class="input-group">
+              <input class="form-control form-control-sm" id="outputDir" type="text" readonly>
+              <button class="btn btn-sm btn-outline-success" id="chooseFolder" type="button">Đổi</button>
+            </div>
+          </div>
+          <div class="form-check form-switch">
+            <input class="form-check-input" id="mp3" type="checkbox" role="switch" data-setting="mp3">
+            <label class="form-check-label" for="mp3">Xuất thêm file MP3 (chỉ âm thanh)</label>
+          </div>
+          <div class="form-check form-switch">
+            <input class="form-check-input" id="countdown" type="checkbox" role="switch" data-setting="countdown">
+            <label class="form-check-label" for="countdown">Đếm ngược 3 giây trước khi quay</label>
+          </div>
+          <div>
+            <label class="form-label fw-semibold" for="fps">Số khung hình / giây</label>
+            <select class="form-select form-select-sm" id="fps" data-setting="fps">
+              <option value="30">30 fps – nhẹ, đủ cho quay bug</option>
+              <option value="60">60 fps – mượt hơn, file nặng hơn</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>

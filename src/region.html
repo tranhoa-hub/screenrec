@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:">
+  <title>ScreenRec – Chọn vùng</title>
+  <link rel="stylesheet" href="vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="css/app.css">
+  <script src="js/region.js" defer></script>
+</head>
+<body class="region">
+
+  <!-- ------------------------------ region selector ------------------------------ -->
+  <img class="region__bg d-none" id="bg" alt="">
+  <div class="region__box d-none" id="box">
+    <span class="region__size badge text-bg-dark" id="size"></span>
+  </div>
+  <div class="region__hint badge text-bg-dark fs-6 fw-normal px-3 py-2" id="hint">Kéo chuột để chọn vùng · <kbd>Esc</kbd> để huỷ</div>
+
+</body>
+</html>
