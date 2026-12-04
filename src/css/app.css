@@ -198,6 +198,10 @@
   cursor: text;
 }
 
+.region__canvas[data-tool="move"] {
+  cursor: move;
+}
+
 .region__text {
   position: fixed;
   z-index: 3;

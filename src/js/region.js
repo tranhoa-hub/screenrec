@@ -13,12 +13,12 @@ const shadeCtx = shade.getContext('2d');
 const MIN_SIZE = 10;
 const STROKES = { 1: 2, 2: 4, 3: 7 };
 const FONTS = { 1: 16, 2: 22, 3: 30 };
-const TOOL_KEYS = { r: 'rect', e: 'ellipse', l: 'line', a: 'arrow', p: 'pen', t: 'text', m: 'mosaic' };
+const TOOL_KEYS = { v: 'move', r: 'rect', e: 'ellipse', l: 'line', a: 'arrow', p: 'pen', t: 'text', m: 'mosaic' };
 
 let start = null;
 let rect = null;
 let editing = false;
-let tool = 'rect';
+let tool = 'move';
 let color = '#ef4444';
 let level = 2;
 let scale = 1;
@@ -27,6 +27,8 @@ let shapes = [];
 let current = null;
 let textAt = null;
 let resizing = null;
+let moving = null;
+let src = null;
 let hasBackground = false;
 let frame = 0;
 
@@ -98,6 +100,7 @@ document.addEventListener('mouseup', () => {
 /* ------------------------------ editor ------------------------------ */
 const startEditing = () => {
   editing = true;
+  src = { ...rect };
   document.body.classList.add('region--editing');
   scale = bg.width / innerWidth;
 
@@ -115,7 +118,10 @@ const startEditing = () => {
   layout();
 };
 
+const offset = () => ({ x: rect.x - src.x, y: rect.y - src.y });
+
 const layout = () => {
+  src = { ...src, width: rect.width, height: rect.height };
   drawShade();
   place(box, rect);
   place(canvas, rect);
@@ -200,7 +206,7 @@ const drawShape = (s) => {
     ctx.rect(x, y, w, h);
     ctx.clip();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(mosaic, -rect.x * scale, -rect.y * scale);
+    ctx.drawImage(mosaic, -src.x * scale, -src.y * scale);
   }
 
   ctx.restore();
@@ -208,8 +214,8 @@ const drawShape = (s) => {
 
 const render = () => {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(bg, rect.x * scale, rect.y * scale, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
-  ctx.setTransform(scale, 0, 0, scale, -rect.x * scale, -rect.y * scale);
+  ctx.drawImage(bg, src.x * scale, src.y * scale, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+  ctx.setTransform(scale, 0, 0, scale, -src.x * scale, -src.y * scale);
   [...shapes, current].filter(Boolean).forEach(drawShape);
 };
 
@@ -219,13 +225,13 @@ box.addEventListener('pointerdown', (e) => {
   if (!dir) return;
   e.stopPropagation();
   commitText();
-  resizing = { dir, from: { ...rect }, x: e.clientX, y: e.clientY };
+  resizing = { dir, from: { ...rect }, off: offset(), x: e.clientX, y: e.clientY };
   e.target.setPointerCapture(e.pointerId);
 });
 
 box.addEventListener('pointermove', (e) => {
   if (!resizing) return;
-  const { dir, from } = resizing;
+  const { dir, from, off } = resizing;
   const dx = e.clientX - resizing.x;
   const dy = e.clientY - resizing.y;
   let left = from.x;
@@ -233,12 +239,13 @@ box.addEventListener('pointermove', (e) => {
   let right = from.x + from.width;
   let bottom = from.y + from.height;
 
-  if (dir.includes('w')) left = Math.min(Math.max(0, left + dx), right - MIN_SIZE);
-  if (dir.includes('e')) right = Math.max(Math.min(innerWidth, right + dx), left + MIN_SIZE);
-  if (dir.includes('n')) top = Math.min(Math.max(0, top + dy), bottom - MIN_SIZE);
-  if (dir.includes('s')) bottom = Math.max(Math.min(innerHeight, bottom + dy), top + MIN_SIZE);
+  if (dir.includes('w')) left = Math.min(Math.max(0, off.x, left + dx), right - MIN_SIZE);
+  if (dir.includes('e')) right = Math.max(Math.min(innerWidth, innerWidth + off.x, right + dx), left + MIN_SIZE);
+  if (dir.includes('n')) top = Math.min(Math.max(0, off.y, top + dy), bottom - MIN_SIZE);
+  if (dir.includes('s')) bottom = Math.max(Math.min(innerHeight, innerHeight + off.y, bottom + dy), top + MIN_SIZE);
 
   rect = { x: left, y: top, width: right - left, height: bottom - top };
+  src = { x: left - off.x, y: top - off.y };
   schedule(layout);
 });
 
@@ -251,7 +258,7 @@ const openText = (x, y) => {
   textAt = { x, y };
   textInput.value = '';
   Object.assign(textInput.style, { color, fontSize: `${FONTS[level]}px` });
-  place(textInput, { x, y });
+  place(textInput, { x: x + offset().x, y: y + offset().y });
   textInput.classList.remove('d-none');
   requestAnimationFrame(() => textInput.focus());
 };
@@ -278,8 +285,15 @@ textInput.addEventListener('blur', commitText);
 /* ------------------------------ drawing ------------------------------ */
 canvas.addEventListener('pointerdown', (e) => {
   if (textAt) return;
-  const x = e.clientX;
-  const y = e.clientY;
+
+  if (tool === 'move') {
+    moving = { x: e.clientX - rect.x, y: e.clientY - rect.y };
+    canvas.setPointerCapture(e.pointerId);
+    return;
+  }
+
+  const x = e.clientX - offset().x;
+  const y = e.clientY - offset().y;
 
   if (tool === 'text') {
     e.preventDefault();
@@ -292,14 +306,26 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 canvas.addEventListener('pointermove', (e) => {
+  if (moving) {
+    rect = {
+      ...rect,
+      x: Math.min(Math.max(0, e.clientX - moving.x), innerWidth - rect.width),
+      y: Math.min(Math.max(0, e.clientY - moving.y), innerHeight - rect.height),
+    };
+    schedule(layout);
+    return;
+  }
+
   if (!current) return;
-  current.x2 = e.clientX;
-  current.y2 = e.clientY;
-  if (current.type === 'pen') current.points.push([e.clientX, e.clientY]);
+  const { x, y } = offset();
+  current.x2 = e.clientX - x;
+  current.y2 = e.clientY - y;
+  if (current.type === 'pen') current.points.push([current.x2, current.y2]);
   schedule(render);
 });
 
 canvas.addEventListener('pointerup', () => {
+  moving = null;
   if (!current) return;
   const moved = Math.abs(current.x2 - current.x1) + Math.abs(current.y2 - current.y1) > 3;
   if (moved) shapes.push(current);
@@ -378,4 +404,4 @@ api.onRegionInit(({ background }) => {
   requestAnimationFrame(() => api.regionReady());
 });
 
-setTool('rect');
+setTool('move');
