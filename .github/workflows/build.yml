@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - run: npx electron-builder --win nsis --x64 --publish never
+      - run: npx electron-builder --win --x64 --publish never
       - name: Publish release
         shell: bash
         env:
@@ -27,6 +27,6 @@ jobs:
           if gh release view "v$VERSION" > /dev/null 2>&1; then
             echo "Release v$VERSION already exists, skip."
           else
-            gh release create "v$VERSION" dist/*.exe dist/*.exe.blockmap dist/latest.yml \
+            gh release create "v$VERSION" dist/*.exe dist/*.exe.blockmap dist/*.zip dist/latest.yml \
               --title "ScreenRec $VERSION" --notes "$(git log -1 --pretty=%s)" --target "$GITHUB_SHA"
           fi

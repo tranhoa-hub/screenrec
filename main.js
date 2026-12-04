@@ -406,8 +406,10 @@ ipcMain.on('shortcuts:suspend', () => globalShortcut.unregisterAll());
 ipcMain.on('shortcuts:resume', () => registerShortcuts());
 
 /* ------------------------------ auto update ------------------------------ */
+const isInstalled = () => fs.readdirSync(path.dirname(app.getPath('exe'))).some((name) => /^Uninstall /i.test(name));
+
 const checkUpdates = () => {
-  if (!app.isPackaged) return;
+  if (!app.isPackaged || !isInstalled()) return;
   autoUpdater.on('update-downloaded', async ({ version }) => {
     const { response } = await dialog.showMessageBox({
       type: 'info',
