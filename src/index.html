@@ -21,6 +21,9 @@
     <button class="btn btn-sm btn-outline-secondary" id="openFolder" type="button" aria-label="Mở thư mục lưu" title="Mở thư mục lưu">
       <i class="bi bi-folder2-open" aria-hidden="true"></i>
     </button>
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#shortcuts" aria-label="Phím tắt" title="Phím tắt">
+      <i class="bi bi-keyboard" aria-hidden="true"></i>
+    </button>
     <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#settings" aria-label="Cài đặt" title="Cài đặt">
       <i class="bi bi-gear" aria-hidden="true"></i>
     </button>
@@ -67,7 +70,7 @@
         <button class="btn btn-danger btn-lg d-flex align-items-center justify-content-center gap-2" id="recordBtn" type="button">
           <span class="app__rec-dot" aria-hidden="true"></span>Bắt đầu quay
         </button>
-        <p class="small text-body-secondary text-center mb-0">Phím tắt: <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> để quay / dừng</p>
+        <p class="small text-body-secondary text-center mb-0">Phím tắt: <span data-hint="record"></span> để quay / dừng</p>
       </div>
     </section>
 
@@ -86,7 +89,7 @@
             </button>
           </div>
         </div>
-        <p class="small text-body-secondary text-center mb-0 mt-2">Ảnh tự copy vào clipboard · <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd></p>
+        <p class="small text-body-secondary text-center mb-0 mt-2">Ảnh tự copy vào clipboard · <span data-hint="shotRegion"></span></p>
       </div>
     </section>
 
@@ -117,6 +120,51 @@
       <div class="d-flex">
         <div class="toast-body" id="toastText"></div>
         <button class="btn-close btn-close-white me-2 m-auto" type="button" data-bs-dismiss="toast" aria-label="Đóng"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ------------------------------ shortcuts ------------------------------ -->
+  <div class="modal fade" id="shortcuts" tabindex="-1" aria-labelledby="shortcutsTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h5" id="shortcutsTitle"><i class="bi bi-keyboard text-success me-2" aria-hidden="true"></i>Phím tắt</h2>
+          <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Đóng"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-body-secondary">Bấm vào phím tắt để đổi, rồi nhấn tổ hợp mới (vd: <kbd>Alt</kbd> + <kbd>R</kbd>). Phím tắt dùng được cả khi đang ở app khác.</p>
+          <div class="list-group" id="shortcutList">
+            <div class="list-group-item d-flex justify-content-between align-items-center gap-2" data-id="record">
+              <span><i class="bi bi-record-circle text-danger me-2" aria-hidden="true"></i>Bắt đầu / dừng quay</span>
+              <button class="btn btn-sm btn-outline-secondary app__key" type="button"></button>
+            </div>
+            <div class="list-group-item d-flex justify-content-between align-items-center gap-2" data-id="pause">
+              <span><i class="bi bi-pause-circle me-2" aria-hidden="true"></i>Tạm dừng / tiếp tục</span>
+              <button class="btn btn-sm btn-outline-secondary app__key" type="button"></button>
+            </div>
+            <div class="list-group-item d-flex justify-content-between align-items-center gap-2" data-id="cancel">
+              <span><i class="bi bi-x-circle me-2" aria-hidden="true"></i>Huỷ bản quay</span>
+              <button class="btn btn-sm btn-outline-secondary app__key" type="button"></button>
+            </div>
+            <div class="list-group-item d-flex justify-content-between align-items-center gap-2" data-id="shotRegion">
+              <span><i class="bi bi-crop me-2" aria-hidden="true"></i>Chụp vùng</span>
+              <button class="btn btn-sm btn-outline-secondary app__key" type="button"></button>
+            </div>
+            <div class="list-group-item d-flex justify-content-between align-items-center gap-2" data-id="shotFull">
+              <span><i class="bi bi-camera me-2" aria-hidden="true"></i>Chụp toàn màn hình</span>
+              <button class="btn btn-sm btn-outline-secondary app__key" type="button"></button>
+            </div>
+            <div class="list-group-item d-flex justify-content-between align-items-center gap-2" data-id="open">
+              <span><i class="bi bi-window me-2" aria-hidden="true"></i>Mở cửa sổ ScreenRec</span>
+              <button class="btn btn-sm btn-outline-secondary app__key" type="button"></button>
+            </div>
+          </div>
+          <p class="small text-body-secondary mt-3 mb-0">Trong khung vẽ khi chụp: <kbd>R</kbd> khung · <kbd>E</kbd> tròn · <kbd>L</kbd> đường thẳng · <kbd>A</kbd> mũi tên · <kbd>P</kbd> bút · <kbd>T</kbd> chữ · <kbd>M</kbd> làm mờ · <kbd>Ctrl</kbd> + <kbd>Z</kbd> hoàn tác · <kbd>Enter</kbd> xong · <kbd>Esc</kbd> huỷ.</p>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-sm btn-outline-secondary" id="resetShortcuts" type="button"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Khôi phục mặc định</button>
+        </div>
       </div>
     </div>
   </div>

@@ -303,3 +303,13 @@
 .region__handle--s { top: 100%; left: 50%; cursor: ns-resize; }
 .region__handle--sw { top: 100%; left: 0; cursor: nesw-resize; }
 .region__handle--w { top: 50%; left: 0; cursor: ew-resize; }
+
+/* ------------------------------ shortcuts ------------------------------ */
+.app__key {
+  min-width: 7rem;
+  white-space: nowrap;
+}
+
+.app__key kbd {
+  font-size: .75rem;
+}

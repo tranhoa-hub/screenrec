@@ -9,6 +9,14 @@ const FFMPEG = require('ffmpeg-static').replace('app.asar', 'app.asar.unpacked')
 const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json');
 const MEDIA_EXT = ['.mp4', '.mp3', '.png'];
 const UPDATE_INTERVAL = 2 * 60 * 60 * 1000;
+const DEFAULT_SHORTCUTS = {
+  record: 'Alt+R',
+  pause: 'Alt+T',
+  cancel: 'Alt+X',
+  shotRegion: 'Alt+S',
+  shotFull: 'Alt+A',
+  open: 'Alt+O',
+};
 const DEFAULTS = {
   outputDir: path.join(app.getPath('videos'), 'ScreenRec'),
   systemAudio: true,
@@ -17,6 +25,7 @@ const DEFAULTS = {
   mp3: false,
   countdown: true,
   theme: 'dark',
+  shortcuts: DEFAULT_SHORTCUTS,
   fps: 30,
 };
 
@@ -39,7 +48,8 @@ const stamp = () => {
 /* ------------------------------ settings ------------------------------ */
 const loadSettings = () => {
   try {
-    settings = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) };
+    const saved = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
+    settings = { ...DEFAULTS, ...saved, shortcuts: { ...DEFAULT_SHORTCUTS, ...saved.shortcuts } };
   } catch {
     settings = { ...DEFAULTS };
   }
@@ -289,27 +299,60 @@ ipcMain.handle('settings:set', (_e, patch) => {
 });
 
 /* ------------------------------ tray & shortcuts ------------------------------ */
-const createTray = () => {
-  tray = new Tray(icon('tray.png'));
-  tray.setToolTip('ScreenRec');
+const SHORTCUT_ACTIONS = {
+  record: () => mainWin.webContents.send('command', 'toggle'),
+  pause: () => mainWin.webContents.send('command', 'pause'),
+  cancel: () => mainWin.webContents.send('command', 'cancel'),
+  shotRegion: () => screenshot('region'),
+  shotFull: () => screenshot('full'),
+  open: showMain,
+};
+
+const trayItem = (label, id) => ({ label, click: SHORTCUT_ACTIONS[id], accelerator: settings.shortcuts[id] || undefined, registerAccelerator: false });
+
+const buildTrayMenu = () =>
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Mở ScreenRec', click: showMain },
-      { label: 'Quay / Dừng quay   Ctrl+Shift+R', click: () => mainWin.webContents.send('command', 'toggle') },
-      { label: 'Chụp vùng   Ctrl+Shift+S', click: () => screenshot('region') },
-      { label: 'Chụp toàn màn hình', click: () => screenshot('full') },
+      trayItem('Mở ScreenRec', 'open'),
+      trayItem('Quay / Dừng quay', 'record'),
+      trayItem('Chụp vùng', 'shotRegion'),
+      trayItem('Chụp toàn màn hình', 'shotFull'),
       { type: 'separator' },
       { label: 'Mở thư mục lưu', click: () => shell.openPath(settings.outputDir) },
       { label: 'Thoát', click: () => app.quit() },
     ]),
   );
+
+const createTray = () => {
+  tray = new Tray(icon('tray.png'));
+  tray.setToolTip('ScreenRec');
+  buildTrayMenu();
   tray.on('click', showMain);
 };
 
 const registerShortcuts = () => {
-  globalShortcut.register('CommandOrControl+Shift+R', () => mainWin.webContents.send('command', 'toggle'));
-  globalShortcut.register('CommandOrControl+Shift+S', () => screenshot('region'));
+  globalShortcut.unregisterAll();
+  return Object.entries(settings.shortcuts)
+    .filter(([id, key]) => {
+      if (!key) return false;
+      try {
+        return !globalShortcut.register(key, SHORTCUT_ACTIONS[id]);
+      } catch {
+        return true;
+      }
+    })
+    .map(([id]) => id);
 };
+
+ipcMain.handle('shortcuts:set', (_e, shortcuts) => {
+  saveSettings({ shortcuts: { ...DEFAULT_SHORTCUTS, ...shortcuts } });
+  buildTrayMenu();
+  return { settings, failed: registerShortcuts() };
+});
+
+ipcMain.handle('shortcuts:defaults', () => DEFAULT_SHORTCUTS);
+ipcMain.on('shortcuts:suspend', () => globalShortcut.unregisterAll());
+ipcMain.on('shortcuts:resume', () => registerShortcuts());
 
 /* ------------------------------ auto update ------------------------------ */
 const checkUpdates = () => {

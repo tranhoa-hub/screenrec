@@ -212,6 +212,58 @@ const COMMANDS = {
   sync: () => setState(rec.status),
 };
 
+/* ------------------------------ shortcuts ------------------------------ */
+const COMMON_KEYS = {
+  'Ctrl+C': 'Sao chép', 'Ctrl+V': 'Dán', 'Ctrl+X': 'Cắt', 'Ctrl+Z': 'Hoàn tác', 'Ctrl+Y': 'Làm lại',
+  'Ctrl+A': 'Chọn tất cả', 'Ctrl+S': 'Lưu', 'Ctrl+F': 'Tìm kiếm', 'Ctrl+P': 'In', 'Ctrl+R': 'Tải lại trang',
+  'Ctrl+T': 'Mở tab mới', 'Ctrl+W': 'Đóng tab', 'Ctrl+N': 'Cửa sổ mới', 'Ctrl+O': 'Mở file',
+  'Alt+F4': 'Đóng cửa sổ', 'Alt+Tab': 'Chuyển cửa sổ', 'Alt+P': 'Mini PiP', 'Alt+H': 'Mini PiP',
+};
+const KEY_NAMES = { Space: 'Space', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Backquote: '`', Minus: '-', Equal: '=', Comma: ',', Period: '.', Slash: '/' };
+const SHORTCUT_LABELS = {
+  record: 'Bắt đầu / dừng quay', pause: 'Tạm dừng / tiếp tục', cancel: 'Huỷ bản quay',
+  shotRegion: 'Chụp vùng', shotFull: 'Chụp toàn màn hình', open: 'Mở cửa sổ ScreenRec',
+};
+let capturing = null;
+
+const keyHtml = (accel) =>
+  accel
+    ? accel
+        .split('+')
+        .map((k) => $('<kbd>').text(k)[0].outerHTML)
+        .join(' + ')
+    : '<span class="text-body-secondary">Chưa đặt</span>';
+
+const renderShortcuts = () => {
+  $('.app__key').removeClass('btn-success').addClass('btn-outline-secondary');
+  $('#shortcutList [data-id]').each((_, row) => {
+    $(row).find('.app__key').html(keyHtml(settings.shortcuts[row.dataset.id])).attr('aria-label', `Đổi phím tắt ${SHORTCUT_LABELS[row.dataset.id]}`);
+  });
+  $('[data-hint]').each((_, el) => $(el).html(keyHtml(settings.shortcuts[el.dataset.hint])));
+};
+
+const accelFrom = (e) => {
+  const key = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : /^Digit\d$/.test(e.code) ? e.code.slice(5) : /^F\d{1,2}$/.test(e.code) ? e.code : KEY_NAMES[e.code];
+  if (!key) return null;
+  const mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean);
+  if (!mods.length && !/^F\d/.test(key)) return null;
+  return [...mods, key].join('+');
+};
+
+const stopCapture = () => {
+  if (!capturing) return;
+  capturing = null;
+  renderShortcuts();
+  api.resumeShortcuts();
+};
+
+const saveShortcuts = async (shortcuts) => {
+  const { settings: next, failed } = await api.setShortcuts(shortcuts);
+  settings = next;
+  renderShortcuts();
+  if (failed.length) toast(`Phím tắt "${failed.map((id) => SHORTCUT_LABELS[id]).join(', ')}" đang bị app khác dùng, chị chọn tổ hợp khác nhé.`, 'warning');
+};
+
 /* ------------------------------ settings ------------------------------ */
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 
@@ -222,6 +274,7 @@ const applyTheme = () => {
 
 const applySettings = () => {
   applyTheme();
+  renderShortcuts();
   $('#systemAudio').prop('checked', settings.systemAudio);
   $('#mic').prop('checked', settings.mic);
   $('#outputDir').val(settings.outputDir);
@@ -281,6 +334,39 @@ $('[data-setting]').on('change', (e) => {
 });
 
 darkQuery.addEventListener('change', applyTheme);
+
+$('#shortcutList').on('click', '.app__key', (e) => {
+  stopCapture();
+  capturing = $(e.currentTarget).removeClass('btn-outline-secondary').addClass('btn-success').text('Nhấn phím...');
+  api.suspendShortcuts();
+});
+
+$(document).on('keydown', (e) => {
+  if (!capturing) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.key === 'Escape') {
+    stopCapture();
+    return;
+  }
+
+  const accel = accelFrom(e);
+  if (!accel) return;
+
+  const id = capturing.closest('[data-id]').data('id');
+  const used = Object.entries(settings.shortcuts).find(([other, key]) => other !== id && key === accel);
+  if (used) {
+    toast(`${accel.replace(/\+/g, ' + ')} đang dùng cho "${SHORTCUT_LABELS[used[0]]}".`, 'warning');
+    return;
+  }
+
+  capturing = null;
+  saveShortcuts({ ...settings.shortcuts, [id]: accel });
+  if (COMMON_KEYS[accel]) toast(`Lưu ý: ${accel.replace(/\+/g, ' + ')} thường dùng để ${COMMON_KEYS[accel].toLowerCase()}, khi ScreenRec chạy phím này sẽ không dùng được ở app khác.`, 'warning');
+});
+
+$('#shortcuts').on('hide.bs.modal', stopCapture);
+$('#resetShortcuts').on('click', async () => saveShortcuts(await api.defaultShortcuts()));
 
 api.onCommand((command) => COMMANDS[command]?.());
 api.onHistoryChanged(renderHistory);

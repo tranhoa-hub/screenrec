@@ -19,6 +19,10 @@ contextBridge.exposeInMainWorld('api', {
   chooseFolder: () => ipcRenderer.invoke('folder:choose'),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
+  setShortcuts: (shortcuts) => ipcRenderer.invoke('shortcuts:set', shortcuts),
+  defaultShortcuts: () => ipcRenderer.invoke('shortcuts:defaults'),
+  suspendShortcuts: () => ipcRenderer.send('shortcuts:suspend'),
+  resumeShortcuts: () => ipcRenderer.send('shortcuts:resume'),
   onCommand: (callback) => on('command', callback),
   onHistoryChanged: (callback) => on('history:changed', callback),
 
