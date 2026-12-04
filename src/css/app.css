@@ -163,6 +163,10 @@
   border-color: transparent;
 }
 
+.region--no-border .region__handle {
+  opacity: 0;
+}
+
 .region__size {
   position: absolute;
   top: -1.75rem;
@@ -189,6 +193,10 @@
 
 .region--editing .region--no-border .region__box {
   border-color: transparent;
+}
+
+.region--no-border .region__handle {
+  opacity: 0;
 }
 
 .region__size {
