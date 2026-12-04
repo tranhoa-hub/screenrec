@@ -11,7 +11,7 @@ const textInput = $('textInput');
 const MIN_SIZE = 10;
 const STROKES = { 1: 2, 2: 4, 3: 7 };
 const FONTS = { 1: 16, 2: 22, 3: 30 };
-const TOOL_KEYS = { r: 'rect', e: 'ellipse', a: 'arrow', p: 'pen', t: 'text', m: 'mosaic' };
+const TOOL_KEYS = { r: 'rect', e: 'ellipse', l: 'line', a: 'arrow', p: 'pen', t: 'text', m: 'mosaic' };
 
 let start = null;
 let rect = null;
@@ -20,16 +20,20 @@ let tool = 'rect';
 let color = '#ef4444';
 let level = 2;
 let scale = 1;
-let base = null;
 let mosaic = null;
 let shapes = [];
 let current = null;
 let textAt = null;
+let resizing = null;
 
 const layer = (width, height) => Object.assign(document.createElement('canvas'), { width, height });
 
 const place = (el, { x, y, width, height }) =>
   Object.assign(el.style, { left: `${x}px`, top: `${y}px`, ...(width !== undefined && { width: `${width}px`, height: `${height}px` }) });
+
+const showSize = () => {
+  size.textContent = `${Math.round(rect.width * devicePixelRatio)} × ${Math.round(rect.height * devicePixelRatio)}`;
+};
 
 /* ------------------------------ selection ------------------------------ */
 const drawSelection = (e) => {
@@ -40,7 +44,7 @@ const drawSelection = (e) => {
     height: Math.abs(e.clientY - start.y),
   };
   place(box, rect);
-  size.textContent = `${Math.round(rect.width * devicePixelRatio)} × ${Math.round(rect.height * devicePixelRatio)}`;
+  showSize();
 };
 
 document.addEventListener('mousedown', (e) => {
@@ -73,35 +77,35 @@ const startEditing = () => {
   document.body.classList.add('region--editing');
   scale = bg.naturalWidth / innerWidth;
 
-  const w = Math.round(rect.width * scale);
-  const h = Math.round(rect.height * scale);
-  canvas.width = w;
-  canvas.height = h;
-  place(canvas, rect);
-  canvas.classList.remove('d-none');
-
-  base = layer(w, h);
-  base.getContext('2d').drawImage(bg, rect.x * scale, rect.y * scale, w, h, 0, 0, w, h);
-
   const block = Math.max(6, Math.round(10 * scale));
-  const small = layer(Math.ceil(w / block), Math.ceil(h / block));
-  small.getContext('2d').drawImage(base, 0, 0, small.width, small.height);
-  mosaic = layer(w, h);
+  const small = layer(Math.ceil(bg.naturalWidth / block), Math.ceil(bg.naturalHeight / block));
+  small.getContext('2d').drawImage(bg, 0, 0, small.width, small.height);
+  mosaic = layer(bg.naturalWidth, bg.naturalHeight);
   const mctx = mosaic.getContext('2d');
   mctx.imageSmoothingEnabled = false;
-  mctx.drawImage(small, 0, 0, w, h);
+  mctx.drawImage(small, 0, 0, mosaic.width, mosaic.height);
 
+  canvas.classList.remove('d-none');
   toolbar.classList.remove('d-none');
   toolbar.classList.add('d-flex');
+  layout();
+};
+
+const layout = () => {
+  place(box, rect);
+  place(canvas, rect);
+  canvas.width = Math.round(rect.width * scale);
+  canvas.height = Math.round(rect.height * scale);
+  showSize();
   placeToolbar();
   render();
 };
 
 const placeToolbar = () => {
   const { offsetWidth: tw, offsetHeight: th } = toolbar;
-  let top = rect.y + rect.height + 8;
-  if (top + th > innerHeight - 8) top = rect.y - th - 8;
-  if (top < 8) top = rect.y + rect.height - th - 8;
+  let top = rect.y + rect.height + 12;
+  if (top + th > innerHeight - 8) top = rect.y - th - 12;
+  if (top < 8) top = rect.y + rect.height - th - 12;
   const left = Math.min(Math.max(8, rect.x + rect.width - tw), innerWidth - tw - 8);
   place(toolbar, { x: left, y: top });
 };
@@ -145,6 +149,13 @@ const drawShape = (s) => {
     ctx.stroke();
   }
 
+  if (s.type === 'line') {
+    ctx.beginPath();
+    ctx.moveTo(s.x1, s.y1);
+    ctx.lineTo(s.x2, s.y2);
+    ctx.stroke();
+  }
+
   if (s.type === 'arrow') drawArrow(s);
 
   if (s.type === 'pen') {
@@ -164,7 +175,7 @@ const drawShape = (s) => {
     ctx.rect(x, y, w, h);
     ctx.clip();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(mosaic, 0, 0);
+    ctx.drawImage(mosaic, -rect.x * scale, -rect.y * scale);
   }
 
   ctx.restore();
@@ -172,17 +183,50 @@ const drawShape = (s) => {
 
 const render = () => {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(base, 0, 0);
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.drawImage(bg, rect.x * scale, rect.y * scale, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+  ctx.setTransform(scale, 0, 0, scale, -rect.x * scale, -rect.y * scale);
   [...shapes, current].filter(Boolean).forEach(drawShape);
 };
+
+/* ------------------------------ resize selection ------------------------------ */
+box.addEventListener('pointerdown', (e) => {
+  const dir = e.target.dataset.handle;
+  if (!dir) return;
+  e.stopPropagation();
+  commitText();
+  resizing = { dir, from: { ...rect }, x: e.clientX, y: e.clientY };
+  e.target.setPointerCapture(e.pointerId);
+});
+
+box.addEventListener('pointermove', (e) => {
+  if (!resizing) return;
+  const { dir, from } = resizing;
+  const dx = e.clientX - resizing.x;
+  const dy = e.clientY - resizing.y;
+  let left = from.x;
+  let top = from.y;
+  let right = from.x + from.width;
+  let bottom = from.y + from.height;
+
+  if (dir.includes('w')) left = Math.min(Math.max(0, left + dx), right - MIN_SIZE);
+  if (dir.includes('e')) right = Math.max(Math.min(innerWidth, right + dx), left + MIN_SIZE);
+  if (dir.includes('n')) top = Math.min(Math.max(0, top + dy), bottom - MIN_SIZE);
+  if (dir.includes('s')) bottom = Math.max(Math.min(innerHeight, bottom + dy), top + MIN_SIZE);
+
+  rect = { x: left, y: top, width: right - left, height: bottom - top };
+  layout();
+});
+
+box.addEventListener('pointerup', () => {
+  resizing = null;
+});
 
 /* ------------------------------ text ------------------------------ */
 const openText = (x, y) => {
   textAt = { x, y };
   textInput.value = '';
   Object.assign(textInput.style, { color, fontSize: `${FONTS[level]}px` });
-  place(textInput, { x: rect.x + x, y: rect.y + y });
+  place(textInput, { x, y });
   textInput.classList.remove('d-none');
   requestAnimationFrame(() => textInput.focus());
 };
@@ -209,8 +253,8 @@ textInput.addEventListener('blur', commitText);
 /* ------------------------------ drawing ------------------------------ */
 canvas.addEventListener('pointerdown', (e) => {
   if (textAt) return;
-  const x = e.offsetX;
-  const y = e.offsetY;
+  const x = e.clientX;
+  const y = e.clientY;
 
   if (tool === 'text') {
     e.preventDefault();
@@ -224,9 +268,9 @@ canvas.addEventListener('pointerdown', (e) => {
 
 canvas.addEventListener('pointermove', (e) => {
   if (!current) return;
-  current.x2 = e.offsetX;
-  current.y2 = e.offsetY;
-  if (current.type === 'pen') current.points.push([e.offsetX, e.offsetY]);
+  current.x2 = e.clientX;
+  current.y2 = e.clientY;
+  if (current.type === 'pen') current.points.push([e.clientX, e.clientY]);
   render();
 });
 

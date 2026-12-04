@@ -8,6 +8,7 @@ const { autoUpdater } = require('electron-updater');
 const FFMPEG = require('ffmpeg-static').replace('app.asar', 'app.asar.unpacked');
 const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json');
 const MEDIA_EXT = ['.mp4', '.mp3', '.png'];
+const UPDATE_INTERVAL = 2 * 60 * 60 * 1000;
 const DEFAULTS = {
   outputDir: path.join(app.getPath('videos'), 'ScreenRec'),
   systemAudio: true,
@@ -322,6 +323,7 @@ const checkUpdates = () => {
     if (response === 0) autoUpdater.quitAndInstall();
   });
   autoUpdater.checkForUpdates().catch(() => {});
+  setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), UPDATE_INTERVAL);
 };
 
 /* ------------------------------ app ------------------------------ */
