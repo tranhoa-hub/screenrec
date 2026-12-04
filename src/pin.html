@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="vi" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:">
+  <title>ScreenRec – Ảnh ghim</title>
+  <link rel="stylesheet" href="vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="vendor/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="css/app.css">
+  <script src="js/pin.js" defer></script>
+</head>
+<body class="pin">
+
+  <!-- ------------------------------ pinned image ------------------------------ -->
+  <img class="pin__img" id="img" alt="Ảnh ghim" draggable="false">
+  <canvas class="pin__ruler" id="ruler"></canvas>
+  <span class="pin__size badge text-bg-dark" id="size"></span>
+  <span class="pin__measure badge text-bg-danger d-none" id="measure"></span>
+  <button class="btn btn-sm btn-dark pin__close" id="close" type="button" title="Đóng (Esc)" aria-label="Đóng ảnh ghim">
+    <i class="bi bi-x-lg" aria-hidden="true"></i>
+  </button>
+
+</body>
+</html>

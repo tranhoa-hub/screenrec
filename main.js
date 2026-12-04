@@ -15,6 +15,7 @@ const DEFAULT_SHORTCUTS = {
   cancel: 'Alt+X',
   shotRegion: 'Alt+S',
   shotFull: 'Alt+A',
+  shotPin: 'Alt+G',
   open: 'Alt+O',
 };
 const DEFAULTS = {
@@ -118,7 +119,7 @@ const createBar = () => {
   });
 };
 
-const selectRegion = (background) =>
+const selectRegion = (background, mode = 'edit') =>
   new Promise((resolve) => {
     const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     const win = new BrowserWindow({
@@ -137,7 +138,7 @@ const selectRegion = (background) =>
     win.setAlwaysOnTop(true, 'screen-saver');
     win.setContentProtection(true);
     win.loadFile(page('region.html'));
-    win.webContents.once('did-finish-load', () => win.webContents.send('region:init', { background, border: settings.shotBorder }));
+    win.webContents.once('did-finish-load', () => win.webContents.send('region:init', { background, border: settings.shotBorder, mode }));
 
     ipcMain.once('region:ready', () => {
       if (win.isDestroyed()) return;
@@ -246,6 +247,35 @@ ipcMain.handle('record:save', async (_e, { buffer, crop, hasAudio, mimeType }) =
 });
 
 /* ------------------------------ screenshot ------------------------------ */
+/* ------------------------------ pin ------------------------------ */
+const pinImage = (image, display, rect) => {
+  const win = new BrowserWindow({
+    x: Math.round(display.bounds.x + rect.x),
+    y: Math.round(display.bounds.y + rect.y),
+    width: Math.round(rect.width),
+    height: Math.round(rect.height),
+    frame: false,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    show: false,
+    title: 'ScreenRec – Ảnh ghim',
+    webPreferences: { preload: path.join(__dirname, 'preload.js') },
+  });
+  win.setAlwaysOnTop(true, 'floating');
+  win.loadFile(page('pin.html'));
+  win.webContents.once('did-finish-load', () => {
+    win.webContents.send('pin:init', image);
+    win.show();
+  });
+};
+
+ipcMain.on('pin:move', (e, { x, y }) => BrowserWindow.fromWebContents(e.sender)?.setPosition(Math.round(x), Math.round(y)));
+ipcMain.on('pin:close', (e) => BrowserWindow.fromWebContents(e.sender)?.close());
+
+/* ------------------------------ screenshot ------------------------------ */
 const screenshot = async (mode) => {
   const wasVisible = mainWin.isVisible();
   if (wasVisible) {
@@ -256,11 +286,15 @@ const screenshot = async (mode) => {
   const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   let image = (await screenSource(display, true)).thumbnail;
 
-  if (mode === 'region') {
+  if (mode === 'region' || mode === 'pin') {
     const { width, height } = image.getSize();
-    const picked = await selectRegion({ bitmap: image.toBitmap(), width, height });
+    const picked = await selectRegion({ bitmap: image.toBitmap(), width, height }, mode === 'pin' ? 'pin' : 'edit');
     if (!picked) {
       if (wasVisible) showMain();
+      return null;
+    }
+    if (mode === 'pin') {
+      pinImage(picked.image, display, picked.rect);
       return null;
     }
     image = nativeImage.createFromDataURL(picked.image);
@@ -320,6 +354,7 @@ const SHORTCUT_ACTIONS = {
   cancel: () => mainWin.webContents.send('command', 'cancel'),
   shotRegion: () => screenshot('region'),
   shotFull: () => screenshot('full'),
+  shotPin: () => screenshot('pin'),
   open: showMain,
 };
 
@@ -332,6 +367,7 @@ const buildTrayMenu = () =>
       trayItem('Quay / Dừng quay', 'record'),
       trayItem('Chụp vùng', 'shotRegion'),
       trayItem('Chụp toàn màn hình', 'shotFull'),
+      trayItem('Ghim ảnh so sánh', 'shotPin'),
       { type: 'separator' },
       { label: 'Mở thư mục lưu', click: () => shell.openPath(settings.outputDir) },
       { label: 'Thoát', click: () => app.quit() },

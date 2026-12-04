@@ -78,18 +78,23 @@
     <section class="card border-0 shadow-sm">
       <div class="card-body">
         <div class="row g-2">
-          <div class="col-6">
-            <button class="btn btn-outline-success w-100" type="button" data-shot="region">
-              <i class="bi bi-crop me-1" aria-hidden="true"></i>Chụp vùng
+          <div class="col-4">
+            <button class="btn btn-outline-success w-100 px-1" type="button" data-shot="region" title="Chụp và chỉnh sửa">
+              <i class="bi bi-crop d-block" aria-hidden="true"></i><small>Chụp vùng</small>
             </button>
           </div>
-          <div class="col-6">
-            <button class="btn btn-outline-success w-100" type="button" data-shot="full">
-              <i class="bi bi-camera me-1" aria-hidden="true"></i>Toàn màn hình
+          <div class="col-4">
+            <button class="btn btn-outline-success w-100 px-1" type="button" data-shot="full">
+              <i class="bi bi-camera d-block" aria-hidden="true"></i><small>Toàn màn hình</small>
+            </button>
+          </div>
+          <div class="col-4">
+            <button class="btn btn-outline-success w-100 px-1" type="button" data-shot="pin" title="Ghim ảnh nổi trên màn hình để so sánh, đo khoảng cách">
+              <i class="bi bi-pin-angle d-block" aria-hidden="true"></i><small>Ghim so sánh</small>
             </button>
           </div>
         </div>
-        <p class="small text-body-secondary text-center mb-0 mt-2">Ảnh tự copy vào clipboard · <span data-hint="shotRegion"></span></p>
+        <p class="small text-body-secondary text-center mb-0 mt-2">Chụp vùng <span data-hint="shotRegion"></span> · Ghim <span data-hint="shotPin"></span></p>
       </div>
     </section>
 
@@ -153,6 +158,10 @@
             </div>
             <div class="list-group-item d-flex justify-content-between align-items-center gap-2" data-id="shotFull">
               <span><i class="bi bi-camera me-2" aria-hidden="true"></i>Chụp toàn màn hình</span>
+              <button class="btn btn-sm btn-outline-secondary app__key" type="button"></button>
+            </div>
+            <div class="list-group-item d-flex justify-content-between align-items-center gap-2" data-id="shotPin">
+              <span><i class="bi bi-pin-angle me-2" aria-hidden="true"></i>Ghim ảnh so sánh</span>
               <button class="btn btn-sm btn-outline-secondary app__key" type="button"></button>
             </div>
             <div class="list-group-item d-flex justify-content-between align-items-center gap-2" data-id="open">

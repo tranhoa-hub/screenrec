@@ -30,6 +30,7 @@ let resizing = null;
 let moving = null;
 let src = null;
 let hasBackground = false;
+let pinMode = false;
 let frame = 0;
 
 const SHADE = 'rgba(0, 0, 0, .35)';
@@ -94,9 +95,18 @@ document.addEventListener('mouseup', () => {
     return;
   }
 
-  if (hasBackground) startEditing();
+  if (hasBackground && pinMode) pinSelection();
+  else if (hasBackground) startEditing();
   else api.regionDone({ rect });
 });
+
+/* ------------------------------ pin ------------------------------ */
+const pinSelection = () => {
+  const ratio = bg.width / innerWidth;
+  const crop = layer(Math.round(rect.width * ratio), Math.round(rect.height * ratio));
+  crop.getContext('2d').drawImage(bg, rect.x * ratio, rect.y * ratio, crop.width, crop.height, 0, 0, crop.width, crop.height);
+  api.regionDone({ rect, image: crop.toDataURL('image/png') });
+};
 
 /* ------------------------------ editor ------------------------------ */
 const startEditing = () => {
@@ -391,7 +401,8 @@ document.addEventListener('keydown', (e) => {
   if (!e.ctrlKey && TOOL_KEYS[e.key.toLowerCase()]) setTool(TOOL_KEYS[e.key.toLowerCase()]);
 });
 
-api.onRegionInit(({ background, border }) => {
+api.onRegionInit(({ background, border, mode }) => {
+  pinMode = mode === 'pin';
   document.body.classList.toggle('region--no-border', border === false);
   shade.width = Math.round(innerWidth * devicePixelRatio);
   shade.height = Math.round(innerHeight * devicePixelRatio);

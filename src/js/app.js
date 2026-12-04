@@ -222,7 +222,7 @@ const COMMON_KEYS = {
 const KEY_NAMES = { Space: 'Space', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Backquote: '`', Minus: '-', Equal: '=', Comma: ',', Period: '.', Slash: '/' };
 const SHORTCUT_LABELS = {
   record: 'Bắt đầu / dừng quay', pause: 'Tạm dừng / tiếp tục', cancel: 'Huỷ bản quay',
-  shotRegion: 'Chụp vùng', shotFull: 'Chụp toàn màn hình', open: 'Mở cửa sổ ScreenRec',
+  shotRegion: 'Chụp vùng', shotFull: 'Chụp toàn màn hình', shotPin: 'Ghim ảnh so sánh', open: 'Mở cửa sổ ScreenRec',
 };
 let capturing = null;
 

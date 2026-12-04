@@ -331,3 +331,66 @@
 .app__key kbd {
   font-size: .75rem;
 }
+
+/* ------------------------------ pin ------------------------------ */
+.pin {
+  margin: 0;
+  height: 100vh;
+  overflow: hidden;
+  cursor: move;
+  user-select: none;
+  background-color: #000;
+  outline: 1px solid rgba(34, 197, 94, .8);
+  outline-offset: -1px;
+}
+
+.pin--measuring {
+  cursor: crosshair;
+}
+
+.pin__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.pin__ruler {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.pin__size,
+.pin__close {
+  position: fixed;
+  opacity: 0;
+  transition: opacity .15s ease;
+}
+
+.pin__size {
+  left: .25rem;
+  bottom: .25rem;
+  pointer-events: none;
+}
+
+.pin__close {
+  top: .25rem;
+  right: .25rem;
+  padding: 0 .35rem;
+  cursor: pointer;
+}
+
+.pin:hover .pin__size,
+.pin:hover .pin__close,
+.pin__close:focus-visible {
+  opacity: 1;
+}
+
+.pin__measure {
+  position: fixed;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
