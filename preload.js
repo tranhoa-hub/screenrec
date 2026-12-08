@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('api', {
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
   setShortcuts: (shortcuts) => ipcRenderer.invoke('shortcuts:set', shortcuts),
   defaultShortcuts: () => ipcRenderer.invoke('shortcuts:defaults'),
+  failedShortcuts: () => ipcRenderer.invoke('shortcuts:failed'),
   suspendShortcuts: () => ipcRenderer.send('shortcuts:suspend'),
   resumeShortcuts: () => ipcRenderer.send('shortcuts:resume'),
   onCommand: (callback) => on('command', callback),

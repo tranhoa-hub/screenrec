@@ -381,9 +381,11 @@ const createTray = () => {
   tray.on('click', showMain);
 };
 
+let failedShortcuts = [];
+
 const registerShortcuts = () => {
   globalShortcut.unregisterAll();
-  return Object.entries(settings.shortcuts)
+  failedShortcuts = Object.entries(settings.shortcuts)
     .filter(([id, key]) => {
       if (!key) return false;
       try {
@@ -393,6 +395,7 @@ const registerShortcuts = () => {
       }
     })
     .map(([id]) => id);
+  return failedShortcuts;
 };
 
 ipcMain.handle('shortcuts:set', (_e, shortcuts) => {
@@ -404,6 +407,7 @@ ipcMain.handle('shortcuts:set', (_e, shortcuts) => {
 ipcMain.handle('shortcuts:defaults', () => DEFAULT_SHORTCUTS);
 ipcMain.on('shortcuts:suspend', () => globalShortcut.unregisterAll());
 ipcMain.on('shortcuts:resume', () => registerShortcuts());
+ipcMain.handle('shortcuts:failed', () => failedShortcuts);
 
 /* ------------------------------ auto update ------------------------------ */
 const isInstalled = () => fs.readdirSync(path.dirname(app.getPath('exe'))).some((name) => /^Uninstall /i.test(name));

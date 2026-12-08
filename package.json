@@ -1,7 +1,7 @@
 {
   "name": "screenrec",
   "productName": "ScreenRec",
-  "version": "1.9.1",
+  "version": "1.9.2",
   "description": "Quay màn hình, chụp ảnh, xuất MP4/MP3",
   "author": "Hoa Tran",
   "main": "main.js",

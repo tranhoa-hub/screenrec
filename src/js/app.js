@@ -225,6 +225,7 @@ const SHORTCUT_LABELS = {
   shotRegion: 'Chụp vùng', shotFull: 'Chụp toàn màn hình', shotPin: 'Ghim ảnh so sánh', open: 'Mở cửa sổ ScreenRec',
 };
 let capturing = null;
+let failedKeys = [];
 
 const keyHtml = (accel) =>
   accel
@@ -235,9 +236,15 @@ const keyHtml = (accel) =>
     : '<span class="text-body-secondary">Chưa đặt</span>';
 
 const renderShortcuts = () => {
-  $('.app__key').removeClass('btn-success').addClass('btn-outline-secondary');
+  $('.app__key').removeClass('btn-success btn-outline-danger').addClass('btn-outline-secondary');
   $('#shortcutList [data-id]').each((_, row) => {
-    $(row).find('.app__key').html(keyHtml(settings.shortcuts[row.dataset.id])).attr('aria-label', `Đổi phím tắt ${SHORTCUT_LABELS[row.dataset.id]}`);
+    const failed = failedKeys.includes(row.dataset.id);
+    $(row)
+      .find('.app__key')
+      .html(keyHtml(settings.shortcuts[row.dataset.id]))
+      .toggleClass('btn-outline-secondary', !failed)
+      .toggleClass('btn-outline-danger', failed)
+      .attr({ 'aria-label': `Đổi phím tắt ${SHORTCUT_LABELS[row.dataset.id]}`, title: failed ? 'Phím này đang bị app khác chiếm, bấm để đổi' : '' });
   });
   $('[data-hint]').each((_, el) => $(el).html(keyHtml(settings.shortcuts[el.dataset.hint])));
 };
@@ -257,11 +264,20 @@ const stopCapture = () => {
   api.resumeShortcuts();
 };
 
+const warnFailed = () => {
+  if (!failedKeys.length) return;
+  toast(
+    `Phím tắt ${failedKeys.map((id) => `"${SHORTCUT_LABELS[id]}" (${settings.shortcuts[id].replace(/\+/g, ' + ')})`).join(', ')} đang bị app khác chiếm. Chị bấm nút ⌨ để đổi phím khác nhé.`,
+    'warning',
+  );
+};
+
 const saveShortcuts = async (shortcuts) => {
   const { settings: next, failed } = await api.setShortcuts(shortcuts);
   settings = next;
+  failedKeys = failed;
   renderShortcuts();
-  if (failed.length) toast(`Phím tắt "${failed.map((id) => SHORTCUT_LABELS[id]).join(', ')}" đang bị app khác dùng, chị chọn tổ hợp khác nhé.`, 'warning');
+  warnFailed();
 };
 
 /* ------------------------------ settings ------------------------------ */
@@ -374,7 +390,9 @@ api.onHistoryChanged(renderHistory);
 /* ------------------------------ init ------------------------------ */
 (async () => {
   settings = await api.getSettings();
+  failedKeys = await api.failedShortcuts();
   applySettings();
+  warnFailed();
   updateMode();
   renderMics();
   renderHistory();
