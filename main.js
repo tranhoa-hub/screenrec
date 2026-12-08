@@ -25,6 +25,7 @@ const DEFAULTS = {
   micId: 'default',
   mp3: false,
   countdown: true,
+  autoStart: true,
   shotBorder: true,
   theme: 'dark',
   shortcuts: DEFAULT_SHORTCUTS,
@@ -83,7 +84,7 @@ const createMainWindow = () => {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false },
   });
   mainWin.loadFile(page('index.html'));
-  mainWin.once('ready-to-show', () => mainWin.show());
+  mainWin.once('ready-to-show', () => !process.argv.includes('--hidden') && mainWin.show());
   mainWin.on('close', (e) => {
     if (quitting) return;
     e.preventDefault();
@@ -342,9 +343,15 @@ ipcMain.handle('folder:choose', async () => {
 });
 
 ipcMain.handle('settings:get', () => settings);
+const applyAutoStart = () => {
+  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: settings.autoStart, args: ['--hidden'] });
+};
+
 ipcMain.handle('settings:set', (_e, patch) => {
   if (patch.theme) nativeTheme.themeSource = patch.theme;
-  return saveSettings(patch);
+  saveSettings(patch);
+  if ('autoStart' in patch) applyAutoStart();
+  return settings;
 });
 
 /* ------------------------------ tray & shortcuts ------------------------------ */
@@ -444,6 +451,7 @@ app.whenReady().then(() => {
   app.setAppUserModelId('com.hoatran.screenrec');
   loadSettings();
   nativeTheme.themeSource = settings.theme;
+  applyAutoStart();
 
   createMainWindow();
   createTray();
